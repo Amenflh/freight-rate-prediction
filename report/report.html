@@ -1,0 +1,48 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Freight rate prediction</title>
+<style>
+@page{size:A4;margin:13mm 18mm}
+body{font:9.8pt/1.38 "Segoe UI",Arial,sans-serif;color:#1d2b2f;margin:0}
+h1{font-size:19pt;margin:0 0 6px;color:#064A56}h2{font-size:12.5pt;margin:13px 0 4px;color:#064A56;break-after:avoid}
+p{margin:0 0 8px}ul{margin:0 0 8px;padding-left:18px}li{margin-bottom:3px}
+table{border-collapse:collapse;width:100%;margin:6px 0 9px;font-variant-numeric:tabular-nums}
+th,td{padding:4px 8px;border-bottom:1px solid #D9E2E4;text-align:right}th:first-child,td:first-child{text-align:left}
+tr.f td{font-weight:600}figure{margin:8px 0 10px;break-inside:avoid}img{width:100%;display:block}
+figure.s img{width:62%}figcaption{font-size:9.2pt;color:#455A60;margin-bottom:4px}table{break-inside:avoid}
+</style>
+<h1>Freight rate prediction</h1>
+<p>The model predicts posted rates with an average error of <b>1.2%</b> when tested on months it has not seen. This report covers how the data was split and validated, what the data showed, and the December prediction chart.</p>
+
+<h2>Validation approach and split</h2>
+<p>The labeled loads run from January to October 2025. The loads to predict are from November and December. A random split would let the model learn from days next to the ones it is tested on, so I split by time instead. Each test trains on all earlier months and scores the following two, the same distance ahead as the real task.</p>
+<table><tr><th>Average error (MAPE)</th><th>Train Jan–Apr<br>Test May–Jun</th><th>Train Jan–Jun<br>Test Jul–Aug</th><th>Train Jan–Aug<br>Test Sep–Oct</th><th>Average</th></tr>
+<tr class="f"><td>Ridge + lanes (chosen)</td><td>1.24%</td><td>1.20%</td><td>1.20%</td><td>1.22%</td></tr>
+<tr><td>Gradient boosting alone</td><td>2.10%</td><td>1.89%</td><td>1.52%</td><td>1.84%</td></tr>
+<tr><td>Gradient boosting with quote_signal</td><td>3.09%</td><td>3.68%</td><td>1.75%</td><td>2.84%</td></tr></table>
+<p>These figures leave out the 1.4% of loads whose recorded rate is corrupted. The chosen model's mean absolute error is $29 without those loads and $83 with them. The same windows were used to choose the model, so expect the final error to be slightly higher.</p>
+<p><b>New cities.</b> 12% of the loads to predict involve a city that never appears in training. The model uses coordinates rather than city names. When I hid cities from training and scored only their loads, the error was 1.4%.</p>
+<p>The final model is trained on all ten labeled months.</p>
+
+<h2>What the data showed</h2>
+<p><b>quote_signal is a trap.</b> It follows the rate per mile almost exactly in five months, is reversed in four, and is unrelated in August. In the two months to predict it is unrelated again, so the model does not use it.</p>
+<figure class="s"><figcaption>Correlation between quote_signal and the model's predicted rate per mile, 2025</figcaption><img src="quote_signal.png"></figure>
+<p><b>Rates climb in the last month of each quarter</b>, then drop back on the first day of the next. December is the last month of a quarter, so the model expects the same climb.</p>
+<figure class="s"><figcaption>Rate for a comparable load, with market_index effects removed. Shaded: last month of each quarter</figcaption><img src="rate_level.png"></figure>
+
+<p><b>The market index jumped three times</b>, on 16 April, 25 July and 3 October. Rates reacted to these jumps more strongly than to ordinary moves of the index. Giving the jumps their own feature cut the average error from 1.58% to 1.39%.</p>
+<p><b>Each lane has its own price level.</b> Some city pairs are always slightly cheaper or dearer than similar ones. Adjusting for this cut the error further, to 1.22%.</p>
+
+<h2>Data quality</h2>
+<table><tr><th>Issue</th><th>Training</th><th>To predict</th><th style="text-align:left">Treatment</th></tr>
+<tr><td>Corrupted rate, at least 2 times too high or low</td><td>677</td><td>–</td><td style="text-align:left">Removed from training</td></tr>
+<tr><td>Negative weight</td><td>292</td><td>145</td><td style="text-align:left">Sign removed</td></tr>
+<tr><td>Missing weight</td><td>300</td><td>165</td><td style="text-align:left">Median weight</td></tr>
+<tr><td>Missing market_index</td><td>374</td><td>249</td><td style="text-align:left">Average of the same day</td></tr></table>
+
+<h2>Model</h2>
+<p>The model predicts the rate per mile, then multiplies by distance. A ridge regression learns the effect of time (the yearly trend, the quarter-end climb, the market index and its jumps) and of the load itself, with smooth curves for distance, weight and location. Tree models cannot extend a trend beyond their training dates, which is why gradient boosting did worse. Then each lane gets a small adjustment, smaller when it has few loads and zero when it is new.</p>
+
+<h2>December prediction chart</h2>
+<figure><img src="../scorer_results/candidate_december.png"></figure>
+<p>The weekly wave comes from the market index, which peaks on Thursdays. The rise over the month is mostly the quarter-end climb. The chart inputs have no market index, so I used each day's average from the December loads in validation.csv.</p>
+<p><b>Main limitation.</b> The training data has no November or December, so the model cannot know any Thanksgiving or Christmas effect beyond what the market index reflects.</p>
+</html>

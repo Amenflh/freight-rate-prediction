@@ -1,0 +1,8 @@
+__pycache__/
+.venv/
+notes/
+freight-rate-ml-assessment*.pdf
+mlflow.db
+mlruns/
+mlartifacts/
+.pytest_cache/

@@ -1,0 +1,14 @@
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"
+
+[theme]
+base = "light"
+primaryColor = "#006B54"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F0F4F3"
+textColor = "#1D2B2F"
+font = "Overpass:https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;700;800&display=swap"
+baseRadius = "small"
